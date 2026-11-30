@@ -1,6 +1,6 @@
-# Role Name
+# Netbox-Role
 
-[![AlmaLinux9-CI](https://github.com/philnewm/ansible-role-template/actions/workflows/almalinux9-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-role-template/actions/workflows/almalinux9-ci-caller.yml)  [![Rocky9-CI](https://github.com/philnewm/ansible-role-template/actions/workflows/rocky9-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-role-template/actions/workflows/rocky9-ci-caller.yml)  [![CentOSStream9-CI](https://github.com/philnewm/ansible-role-template/actions/workflows/centosstream9-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-role-template/actions/workflows/centosstream9-ci-caller.yml)  [![Debian13-CI](https://github.com/philnewm/ansible-role-template/actions/workflows/debian13-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-role-template/actions/workflows/debian13-ci-caller.yml)  [![Ubuntu2404-CI](https://github.com/philnewm/ansible-role-template/actions/workflows/ubuntu2404-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-role-template/actions/workflows/ubuntu2404-ci-caller.yml)  [![Ubuntu2604-CI](https://github.com/philnewm/ansible-role-template/actions/workflows/ubuntu2604-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-role-template/actions/workflows/ubuntu2604-ci-caller.yml)
+[![AlmaLinux9-CI](https://github.com/philnewm/ansible-netbox/actions/workflows/almalinux9-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-netbox/actions/workflows/almalinux9-ci-caller.yml)  [![Rocky9-CI](https://github.com/philnewm/ansible-netbox/actions/workflows/rocky9-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-netbox/actions/workflows/rocky9-ci-caller.yml)  [![CentOSStream9-CI](https://github.com/philnewm/ansible-netbox/actions/workflows/centosstream9-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-netbox/actions/workflows/centosstream9-ci-caller.yml)  [![Debian13-CI](https://github.com/philnewm/ansible-netbox/actions/workflows/debian13-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-netbox/actions/workflows/debian13-ci-caller.yml)  [![Ubuntu2404-CI](https://github.com/philnewm/ansible-netbox/actions/workflows/ubuntu2404-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-netbox/actions/workflows/ubuntu2404-ci-caller.yml)  [![Ubuntu2604-CI](https://github.com/philnewm/ansible-netbox/actions/workflows/ubuntu2604-ci-caller.yml/badge.svg)](https://github.com/philnewm/ansible-netbox/actions/workflows/ubuntu2604-ci-caller.yml)
 
 Role description
 
@@ -9,7 +9,7 @@ This role includes a vagrant based molecule testing setup as a submodule at `mol
 ## Structure
 
 ```code
-📦 ansible-role-template
+📦 ansible-netbox
  ┣ 📂 defaults
  ┃ ┗ 📜 main.yml
  ┣ 📂 files
@@ -66,9 +66,9 @@ Add an example playbook
 ---
 
 tasks:
-  - name: Include ansible-role-template present
+  - name: Include ansible-netbox present
     ansible.builtin.include_role:
-      name: ansible-role-template
+      name: ansible-netbox
     vars:
       state: present
 
