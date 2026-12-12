@@ -1,0 +1,58 @@
+---
+
+- name: Ensure parent directory permissions
+  become: true
+  loop: "{{ container.value | dict2items }}"
+  loop_control:
+    loop_var: volume
+    label: "{{ container.key }}/{{ volume.key }}"
+  ansible.builtin.file:
+    path: "{{ volume.value.host_path | dirname }}"
+    state: directory
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "{{ netbox_volume_parent_dir_perm }}"
+
+- name: Ensure volume directories exist
+  become: true
+  loop: "{{ container.value | dict2items }}"
+  loop_control:
+    loop_var: volume
+    label: "{{ container.key }}/{{ volume.key }}"
+  ansible.builtin.file:
+    path: "{{ volume.value.host_path }}"
+    state: directory
+    owner: "{{ netbox_host_id_map[volume.value.owner].uid }}"
+    group: "{{ netbox_host_id_map[volume.value.group].gid }}"
+    mode: "{{ volume.value.permissions }}"
+
+# Required for each volume path to support multiple roots
+- name: Configure selinux contexts for container storage
+  become: true
+  when: ansible_facts.selinux.status | default('disabled') == 'enabled'
+  block:
+    - name: Ensure policycoreutils
+      become: true
+      ansible.builtin.package:
+        name: policycoreutils-python-utils
+        state: present
+
+    - name: Define persistent selinux file context
+      community.general.sefcontext:
+        target: "{{ netbox_service_dir | regex_escape }}(/.*)?"
+        setype: container_file_t
+        selevel: s0
+        state: present
+
+    - name: Apply SELinux file context
+      ansible.builtin.command:
+        argv:
+          - restorecon
+          - -Rv
+          - "{{ netbox_service_dir }}"
+      register: netbox_restorecon
+      changed_when: >-
+        'Relabeled ' in netbox_restorecon.stdout
+        or 'Relabeled ' in netbox_restorecon.stderr
+
+...

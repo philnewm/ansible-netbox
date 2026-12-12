@@ -1,0 +1,10 @@
+---
+
+netbox_quadlet_network:
+  Unit:
+    Description: NetBox application network
+  Network:
+    NetworkName: netbox
+    Driver: bridge
+
+...

@@ -1,0 +1,187 @@
+---
+
+netbox_web:
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: netbox
+  spec:
+    restartPolicy: Always
+    containers:
+      - name: netbox
+        image: "{{ netbox_image }}"
+        securityContext:
+          runAsUser: "{{ netbox_user_id_map.netbox.uid }}"
+          runAsGroup: "{{ netbox_user_id_map.netbox.gid }}"
+        ports:
+          - containerPort: "{{ netbox_ports.web_port.container_port }}"
+            hostPort: "{{ netbox_ports.web_port.host_port }}"
+            hostIP: "{{ netbox_listening_address }}"
+        livenessProbe:
+          exec:
+            command: [/opt/netbox/health.sh]
+          initialDelaySeconds: 1800
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 5
+        envFrom:
+          - configMapRef:
+              name: netbox-config
+          - secretRef:
+              name: netbox-secrets
+        volumeMounts:
+          - name: netbox-media
+            mountPath: "{{ netbox_volumes.netbox.media.container_path }}"
+          - name: netbox-reports
+            mountPath: "{{ netbox_volumes.netbox.reports.container_path }}"
+          - name: netbox-scripts
+            mountPath: "{{ netbox_volumes.netbox.scripts.container_path }}"
+    volumes:  # TODO worker needs these too
+      - name: netbox-media
+        hostPath:
+          path: "{{ netbox_volumes.netbox.media.host_path }}"
+          type: Directory
+      - name: netbox-reports
+        hostPath:
+          path: "{{ netbox_volumes.netbox.reports.host_path }}"
+          type: Directory
+      - name: netbox-scripts
+        hostPath:
+          path: "{{ netbox_volumes.netbox.scripts.host_path }}"
+          type: Directory
+
+netbox_postgres:
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: postgres
+  spec:
+    restartPolicy: Always
+    containers:
+      - name: postgres
+        image: "{{ netbox_postgres_image }}"
+        securityContext:
+          runAsUser: "{{ netbox_user_id_map.postgres.uid }}"
+          runAsGroup: "{{ netbox_user_id_map.postgres.gid }}"
+        env:
+          - name: POSTGRES_DB
+            valueFrom:
+              configMapKeyRef:
+                name: netbox-config
+                key: DB_NAME
+          - name: POSTGRES_USER
+            valueFrom:
+              configMapKeyRef:
+                name: netbox-config
+                key: DB_USER
+          - name: POSTGRES_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: netbox-secrets
+                key: DB_PASSWORD
+        volumeMounts:
+          - name: postgres-data
+            mountPath: "{{ netbox_volumes.postgres.data.container_path }}"
+        livenessProbe:
+          exec:
+            # Prefer TCP over Unix socket checks
+            command:
+              - /bin/sh
+              - -ec
+              - |
+                pg_isready -q -t 2 \
+                  -h 127.0.0.1 \
+                  -d "$POSTGRES_DB" \
+                  -U "$POSTGRES_USER"
+          initialDelaySeconds: 90  # required for ci
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 5
+    volumes:
+      - name: postgres-data
+        hostPath:
+          path: "{{ netbox_volumes.postgres.data.host_path }}"
+          type: Directory
+
+netbox_redis:
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: redis
+  spec:
+    restartPolicy: Always
+    containers:
+      - name: redis
+        image: "{{ netbox_redis_image }}"
+        securityContext:
+          runAsUser: "{{ netbox_user_id_map.redis.uid }}"
+          runAsGroup: "{{ netbox_user_id_map.redis.gid }}"
+        args:
+          - /bin/sh
+          - -ec
+          - |
+            exec valkey-server \
+              --appendonly yes \
+              --requirepass "$REDIS_PASSWORD"
+        env:
+          - name: REDIS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: netbox-secrets
+                key: REDIS_PASSWORD
+        volumeMounts:
+          - name: redis-data
+            mountPath: "{{ netbox_volumes.redis.data.container_path }}"
+        livenessProbe: &redis-livenessprobe
+          exec:
+            command:
+              - /bin/sh
+              - -ec
+              - |
+                test "$(VALKEYCLI_AUTH="$REDIS_PASSWORD" valkey-cli ping)" = "PONG"
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+    volumes:
+      - name: redis-data
+        hostPath:
+          path: "{{ netbox_volumes.redis.data.host_path }}"
+          type: Directory
+
+netbox_redis_cache:
+  apiVersion: v1
+  kind: Pod
+  metadata:
+    name: redis-cache
+  spec:
+    restartPolicy: Always
+    containers:
+      - name: redis-cache
+        image: "{{ netbox_redis_image }}"
+        securityContext:
+          runAsUser: "{{ netbox_user_id_map.redis.uid }}"
+          runAsGroup: "{{ netbox_user_id_map.redis.gid }}"
+        args:
+          - /bin/sh
+          - -ec
+          - |
+            exec valkey-server \
+              --requirepass "$REDIS_PASSWORD"
+        env:
+          - name: REDIS_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: netbox-secrets
+                key: REDIS_CACHE_PASSWORD
+        volumeMounts:
+          - name: redis-cache-data
+            mountPath: "{{ netbox_volumes.redis_cache.data.container_path }}"
+        livenessProbe: *redis-livenessprobe
+    volumes:
+      - name: redis-cache-data
+        hostPath:
+          path: "{{ netbox_volumes.redis_cache.data.host_path }}"
+          type: Directory
+
+...

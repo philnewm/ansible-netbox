@@ -1,0 +1,137 @@
+---
+
+- name: Ensure .config/systemd/user directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ netbox_quadlet_dir }}"
+    state: directory
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "0700"
+
+- name: "Look up entry in passwd for user {{ netbox_user }}"
+  become: true
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ netbox_user }}"
+
+- name: Set netbox user uid
+  ansible.builtin.set_fact:
+    netbox_uid: "{{ ansible_facts.getent_passwd[netbox_user][1] }}"
+
+- name: Validate NetBox ConfigMap values
+  loop: "{{ netbox_config | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  ansible.builtin.assert:
+    that:
+      - item.value is string
+    fail_msg: "ConfigMap value {{ item.key }} must be a string."
+    quiet: true
+
+- name: Write config map
+  become: true
+  ansible.builtin.copy:
+    content: "{{ netbox_pod_config_map | ansible.builtin.to_nice_yaml }}"
+    dest: "{{ netbox_quadlet_dir }}/netbox-config.yml"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "0640"
+  register: netbox_configmap_result
+  notify: Restart netbox
+
+- name: Deploy NetBox network quadlet
+  become: true
+  ansible.builtin.copy:
+    content: "{{ netbox_quadlet_network | community.general.to_ini(no_extra_spaces=true) }}"
+    dest: "{{ netbox_quadlet_dir }}/netbox.network"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "0640"
+  notify: Restart netbox
+
+- name: Deploy NetBox kube quadlet
+  become: true
+  ansible.builtin.copy:
+    content: "{{ netbox_quadlet_kube | community.general.to_ini(no_extra_spaces=true) }}"
+    dest: "{{ netbox_quadlet_dir }}/netbox.kube"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "0640"
+  register: netbox_kube_result
+  notify: Restart netbox
+
+- name: Define serialized manifest
+  ansible.builtin.set_fact:
+    netbox_kube_manifest: >-
+      {{ netbox_pods
+        | map('to_nice_yaml', indent=2, sort_keys=false, explicit_start=true)
+        | join }}
+
+- name: Deploy NetBox Kubernetes manifest
+  become: true
+  ansible.builtin.copy:
+    content: "{{ netbox_kube_manifest }}"
+    dest: "{{ netbox_quadlet_dir }}/netbox.yml"  # define variable
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "0644"
+  notify: Restart netbox
+
+- name: Manage rootless netbox service
+  become: true
+  become_user: "{{ netbox_user }}"
+  vars:
+    # Overriding the become_user task keyword.
+    # Effects even global overrides (like Foreman remote execution)
+    ansible_become_user: "{{ netbox_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ netbox_uid }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ netbox_uid }}/bus"
+  block:
+    - name: Create kube-compatible secret
+      containers.podman.podman_secret:
+        name: netbox-secrets
+        data: "{{ netbox_kube_secrets | to_nice_yaml }}"
+        state: present
+      register: kube_secrets
+      notify: Restart netbox
+      no_log: true
+
+    - name: Start NetBox network
+      ansible.builtin.systemd_service:
+        name: netbox-network.service
+        scope: user
+        state: started
+        daemon_reload: true
+
+    - name: Verify NetBox network exists
+      ansible.builtin.command:
+        argv:
+          - podman
+          - network
+          - exists
+          - "{{ netbox_quadlet_network.Network.NetworkName }}"
+      changed_when: false
+
+    # creates /var/run/user/<uid>/systemd/generator/netbox.service
+    - name: Start netbox
+      ansible.builtin.systemd_service:
+        name: "{{ netbox_container_name }}.service"
+        scope: user
+        state: started
+        daemon_reload: true
+
+- name: Wait for NetBox response
+  ansible.builtin.uri:
+    url: "{{ netbox_url }}/login/"
+    method: GET
+    status_code: 200
+    timeout: 5
+    use_proxy: false
+  register: netbox_readiness
+  retries: 200
+  delay: 5
+  until: netbox_readiness.status | default(-1) == 200
+
+...

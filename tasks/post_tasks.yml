@@ -1,0 +1,16 @@
+---
+
+- name: Ensure epel
+  become: true
+  when:
+    - ansible_facts.os_family | lower == "redhat"
+    - ansible_facts.distribution | lower != "fedora"
+  ansible.builtin.dnf:
+    name: epel-release
+
+- name: Install python package
+  become: true
+  ansible.builtin.package:
+    name: python3-pynetbox
+
+...
