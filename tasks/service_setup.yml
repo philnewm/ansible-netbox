@@ -98,6 +98,15 @@
       notify: Restart netbox
       no_log: true
 
+    - name: Pull NetBox container images
+      loop:
+        - "{{ netbox_image }}"
+        - "{{ netbox_postgres_image }}"
+        - "{{ netbox_redis_image }}"
+      containers.podman.podman_image:
+        name: "{{ item }}"
+        state: present
+
     - name: Start NetBox network
       ansible.builtin.systemd_service:
         name: netbox-network.service
@@ -121,6 +130,35 @@
         scope: user
         state: started
         daemon_reload: true
+
+    - name: Collect NetBox startup diagnostics
+      when: lookup('ansible.builtin.env', 'MOLECULE_METRICS') == '1'
+      block:
+        - name: Gather Podman and service information
+          ansible.builtin.command: "{{ item }}"
+          loop:
+            - podman version
+            - podman info --format json
+            - >-
+              systemctl --user show {{ netbox_container_name }}.service
+              -p Type
+              -p Result
+              -p NRestarts
+              -p TimeoutStartUSec
+              -p ExecMainStartTimestamp
+              -p ActiveEnterTimestamp
+          register: netbox_diagnostics
+          changed_when: false
+          failed_when: false
+
+        - name: Display service startup information
+          ansible.builtin.debug:
+            var: netbox_diagnostics.results[2].stdout_lines
+
+        - name: Display Podman storage configuration
+          ansible.builtin.debug:
+            msg: "{{ (netbox_diagnostics.results[1].stdout | from_json).store.graphDriverName }}"
+          when: netbox_diagnostics.results[1].rc == 0
 
 - name: Wait for NetBox response
   ansible.builtin.uri:
