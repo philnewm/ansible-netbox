@@ -2,6 +2,9 @@
 
 collections:
   - community.general
+  - netbox.netbox
 
-# roles:
-#   - name: <role.name>
+roles:
+  - name: philnewm.podman_rootless_user
+
+...

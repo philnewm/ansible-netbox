@@ -1,0 +1,91 @@
+---
+
+state: present
+
+netbox_vars_file: null
+netbox_user: srv_netbox
+netbox_user_home: "/var/lib/{{ netbox_user }}"
+netbox_quadlet_dir: "{{ netbox_user_home }}/.config/containers/systemd"
+netbox_service_dir: "{{ netbox_user_home }}/netbox_service"
+netbox_user_systemd_dir: "{{ netbox_user_home }}/.config/systemd/user"
+netbox_image: "docker.io/netboxcommunity/netbox:v4.7-5.1.2"  # "quay.io/netboxcommunity/netbox:v4.7-5.1.2"
+netbox_postgres_image: "docker.io/postgres:18-alpine"
+netbox_redis_image: "docker.io/valkey/valkey:9.1-alpine"
+netbox_container_name: "netbox"
+netbox_configure_firewalld: true
+netbox_worker_container_name: "{{ netbox_container_name }}-worker"
+netbox_worker_count: 2
+netbox_listening_address: "0.0.0.0"
+netbox_post_tasks: null
+netbox_url: "http://localhost:{{ netbox_ports.web_port.host_port }}"
+netbox_ports:
+  web_port:
+    host_port: 8080
+    container_port: 8080
+    protocol: tcp
+netbox_user_id_map:
+  netbox:
+    uid: 999
+    gid: 0
+  postgres:
+    uid: 70
+    gid: 70
+  redis:
+    uid: 999
+    gid: 1000
+netbox_volume_parent_dir_perm: "0750"
+netbox_volumes:
+  netbox:
+    media:
+      host_path: "{{ netbox_service_dir }}/media"
+      container_path: "/opt/netbox/netbox/media"
+      owner: "netbox"
+      group: "netbox"
+      permissions: "0700"
+      options: [rw]
+    reports:
+      host_path: "{{ netbox_service_dir }}/reports"
+      container_path: "/opt/netbox/netbox/reports"
+      owner: "netbox"
+      group: "netbox"
+      permissions: "0700"
+      options: [rw]
+    scripts:
+      host_path: "{{ netbox_service_dir }}/scripts"
+      container_path: "/opt/netbox/netbox/scripts"
+      owner: "netbox"
+      group: "netbox"
+      permissions: "0700"
+      options: [rw]
+  postgres:
+    data:
+      host_path: "{{ netbox_service_dir }}/postgres"
+      container_path: "/var/lib/postgresql"
+      owner: "postgres"
+      group: "postgres"
+      permissions: "0700"
+      options: [rw]
+  redis:
+    data:
+      host_path: "{{ netbox_service_dir }}/redis"
+      container_path: "/data"
+      owner: "redis"
+      group: "redis"
+      permissions: "0700"
+      options: [rw]
+  redis_cache:
+    data:
+      host_path: "{{ netbox_service_dir }}/redis-cache"
+      container_path: "/data"
+      owner: "redis"
+      group: "redis"
+      permissions: "0700"
+      options: [rw]
+
+netbox_pods:
+  - "{{ netbox_postgres }}"
+  - "{{ netbox_redis }}"
+  - "{{ netbox_redis_cache }}"
+  - "{{ netbox_web }}"
+
+...

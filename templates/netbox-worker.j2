@@ -1,0 +1,31 @@
+[Unit]
+Description=NetBox Worker %i
+Requires=netbox.service
+After=netbox.service
+PartOf=netbox.service netbox-workers.target
+
+[Container]
+ContainerName={{ netbox_worker_container_name }}-%i
+Image={{ netbox_image }}
+Network=netbox.network
+User={{ netbox_user_id_map.netbox.uid ~ ":" ~ netbox_user_id_map.netbox.gid }}
+Exec=/opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py rqworker --name {{ netbox_worker_container_name }}-%i
+
+# Configuration
+{% for key, value in netbox_config.items() %}
+Environment={{ key }}={{ value }}
+{% endfor %}
+
+# Secrets
+{% for key in netbox_secrets %}
+Secret=netbox-{{ key | lower }},type=env,target={{ key }}
+{% endfor %}
+
+# Volumes
+{% for volume_name, volume in netbox_volumes.netbox.items() %}
+{% set options = volume.options | default([]) + (['z'] if ansible_facts.selinux.status | default('disabled') == 'enabled' else []) +%}
+Volume={{ volume.host_path }}:{{ volume.container_path }}{% if options %}:{{ options | join(',') }}{% endif %}
+{% endfor %}
+
+[Service]
+Restart=always

@@ -12,8 +12,6 @@ This role includes a vagrant based molecule testing setup as a submodule at `mol
 📦 ansible-netbox
  ┣ 📂 defaults
  ┃ ┗ 📜 main.yml
- ┣ 📂 files
- ┃ ┗ 📜 file_placeholder.yml
  ┣ 📂 handlers
  ┃ ┗ 📜 main.yml
  ┣ 📂 meta
@@ -22,15 +20,17 @@ This role includes a vagrant based molecule testing setup as a submodule at `mol
  ┃ ┗ 📂 default
  ┃   ┗ 📜, 📜, 📜, scenario_files
  ┣ 📂 tasks
- ┃ ┣ 📜 main.yml
- ┃ ┣ 📜 present.yml
- ┃ ┣ 📜 dependencies.yml
  ┃ ┣ 📜 absent.yml
- ┃ ┗ 📜 init.yml
+ ┃ ┣ 📜 main.yml
+ ┃ ┣ 📜 prepare_volumes.yml
+ ┃ ┣ 📜 present.yml
+ ┃ ┣ 📜 service_setup.yml
+ ┃ ┣ 📜 tests.yml
+ ┃ ┣ 📜 volumes.yml
+ ┃ ┗ 📜 worker.yml
  ┣ 📂 templates
- ┃ ┗ ⛩️ template.j2
- ┣ 📂 vars
- ┃ ┗ 📜 main.yml
+ ┃ ┣ ⛩️ netbox-worker.j2
+ ┃ ┗ ⛩️ netbox-workers.target.j2
  ┗ 🗒️ README.md
  ┗ 📓 requirements.txt
  ┗ 📓 requirements.yml

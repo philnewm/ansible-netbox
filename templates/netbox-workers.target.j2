@@ -1,0 +1,8 @@
+[Unit]
+Description=NetBox Workers
+{% for i in range(0, netbox_worker_count) %}
+Wants={{ netbox_worker_container_name }}@{{ i }}.service
+{% endfor %}
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,44 @@
+---
+
+- name: Create native Podman secrets
+  become: true
+  become_user: "{{ netbox_user }}"
+  loop: "{{ netbox_secrets | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  containers.podman.podman_secret:
+    name: "netbox-{{ item.key | lower }}"
+    data: "{{ item.value }}"
+    state: present
+  no_log: true
+
+- name: Template netbox worker
+  become: true
+  ansible.builtin.template:
+    src: netbox-worker.j2
+    dest: "{{ netbox_quadlet_dir }}/{{ netbox_worker_container_name }}@.container"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "0644"
+  notify: Reconcile netbox workers
+
+- name: Ensure systemd user path exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ netbox_user_systemd_dir }}"
+    state: directory
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "0755"
+
+- name: Template netbox worker target
+  become: true
+  ansible.builtin.template:
+    src: netbox-workers.target.j2
+    dest: "{{ netbox_user_systemd_dir }}/{{ netbox_worker_container_name }}s.target"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_user }}"
+    mode: "0644"
+  notify: Reconcile netbox workers
+
+...

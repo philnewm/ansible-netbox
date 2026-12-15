@@ -1,0 +1,72 @@
+---
+
+- name: Read rootless uid mapping
+  become: true
+  become_user: "{{ netbox_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - unshare
+      - cat
+      - /proc/self/uid_map
+  register: netbox_uid_map
+  changed_when: false
+
+- name: Read rootless gid mapping
+  become: true
+  become_user: "{{ netbox_user }}"
+  ansible.builtin.command:
+    argv:
+      - podman
+      - unshare
+      - cat
+      - /proc/self/gid_map
+  register: netbox_gid_map
+  changed_when: false
+
+- name: Validate rootless ID mapping
+  ansible.builtin.assert:
+    that:
+      - netbox_uid_map.stdout_lines | length == 2
+      - netbox_gid_map.stdout_lines | length == 2
+      - netbox_uid_map.stdout_lines[0].split()[0] == '0'
+      - netbox_gid_map.stdout_lines[0].split()[0] == '0'
+      - netbox_uid_map.stdout_lines[0].split()[2] == '1'
+      - netbox_gid_map.stdout_lines[0].split()[2] == '1'
+      - netbox_uid_map.stdout_lines[1].split()[0] == '1'
+      - netbox_gid_map.stdout_lines[1].split()[0] == '1'
+    fail_msg: Unexpected rootless Podman user namespace mapping.
+    quiet: true
+
+- name: Set rootless id offsets
+  ansible.builtin.set_fact:
+    netbox_root_uid: "{{ netbox_uid_map.stdout_lines[0].split()[1] | int }}"
+    netbox_root_gid: "{{ netbox_gid_map.stdout_lines[0].split()[1] | int }}"
+    netbox_subuid: "{{ netbox_uid_map.stdout_lines[1].split()[1] | int }}"
+    netbox_subgid: "{{ netbox_gid_map.stdout_lines[1].split()[1] | int }}"
+
+- name: Set owner and group
+  vars:
+    uid: "{{ netbox_root_uid if item.value.uid == 0 else (netbox_subuid | int) + item.value.uid - 1 }}"
+    gid: "{{ netbox_root_gid if item.value.gid == 0 else (netbox_subgid | int) + item.value.gid - 1 }}"
+  loop: "{{ netbox_user_id_map | dict2items }}"
+  ansible.builtin.set_fact:
+    netbox_host_id_map: >-
+      {{
+        netbox_host_id_map | default({}) | combine({
+          item.key: {
+            'uid': uid,
+            'gid': gid
+          }
+        })
+      }}
+
+- name: Prepare container volumes
+  ansible.builtin.include_tasks:
+    file: prepare_volumes.yml
+  loop: "{{ netbox_volumes | dict2items }}"
+  loop_control:
+    loop_var: container
+    label: "{{ container.key }}"
+
+...

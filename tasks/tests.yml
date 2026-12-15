@@ -1,4 +1,138 @@
 ---
 
+- name: Provision NetBox API token
+  ansible.builtin.uri:
+    url: "{{ netbox_url }}/api/users/tokens/provision/"
+    method: POST
+    body_format: json
+    body:
+      username: "{{ netbox_config.SUPERUSER_NAME }}"
+      password: "{{ netbox_secrets.SUPERUSER_PASSWORD }}"
+    status_code: 201
+    return_content: true
+  register: netbox_token_response
+  no_log: true
+
+- name: Set NetBox API token
+  ansible.builtin.set_fact:
+    netbox_token: "nbt_{{ netbox_token_response.json.key }}.{{ netbox_token_response.json.token }}"
+  no_log: true
+
+- name: Query NetBox owner group
+  ansible.builtin.uri:
+    url: "{{ netbox_url }}/api/users/owner-groups/?name=infra-admin"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ netbox_token }}"
+    status_code: 200
+    return_content: true
+  register: netbox_owner_group_lookup
+  no_log: true
+
+- name: Create NetBox owner group
+  when: netbox_owner_group_lookup.json.count == 0
+  ansible.builtin.uri:
+    url: "{{ netbox_url }}/api/users/owner-groups/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ netbox_token }}"
+    body_format: json
+    body:
+      name: infra-admin
+      description: IT Infrastructure Admin
+    status_code: 201
+  register: netbox_owner_group
+  changed_when: netbox_owner_group.status == 201
+  no_log: true
+
+- name: Check if NetBox owner exists
+  ansible.builtin.uri:
+    url: "{{ netbox_url }}/api/users/owners/?name=admin"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ netbox_token }}"
+    status_code: 200
+    return_content: true
+  register: netbox_owner_lookup
+  no_log: true
+
+- name: Create NetBox owner
+  when: netbox_owner_lookup.json.count == 0
+  ansible.builtin.uri:
+    url: "{{ netbox_url }}/api/users/owners/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ netbox_token }}"
+    body_format: json
+    body:
+      name: admin
+      description: Infrastructure owner
+      group:
+        name: infra-admin
+    status_code: 201
+  register: netbox_owner_group
+  changed_when: netbox_owner_group.status == 201
+  no_log: true
+
+- name: Create region
+  netbox.netbox.netbox_region:
+    netbox_url: "{{ netbox_url }}"
+    netbox_token: "{{ netbox_token }}"
+    data:
+      name: Berlin
+      slug: berlin
+    state: present
+
+- name: Create site
+  netbox.netbox.netbox_site:
+    netbox_url: "{{ netbox_url }}"
+    netbox_token: "{{ netbox_token }}"
+    data:
+      name: "Lab01"
+      description: "RnD Lab"
+      region: berlin
+      slug: "labber01"
+      status: "active"
+      time_zone: "Europe/Berlin"
+
+- name: Create device role
+  netbox.netbox.netbox_device_role:
+    netbox_url: "{{ netbox_url }}"
+    netbox_token: "{{ netbox_token }}"
+    data:
+      name: "Station"
+      description: "RnD Lab"
+      slug: "station"
+      color: "9E9E9E"
+
+- name: Create manufacturer
+  netbox.netbox.netbox_manufacturer:
+    netbox_url: "{{ netbox_url }}"
+    netbox_token: "{{ netbox_token }}"
+    data:
+      name: "Some Company"
+      description: "Produces stuff"
+      slug: "somecomp"
+
+- name: Create device type
+  netbox.netbox.netbox_device_type:
+    netbox_url: "{{ netbox_url }}"
+    netbox_token: "{{ netbox_token }}"
+    data:
+      model: Desktop System
+      manufacturer: somecomp
+      slug: desksys
+
+- name: Create devices
+  netbox.netbox.netbox_device:
+    netbox_url: "{{ netbox_url }}"
+    netbox_token: "{{ netbox_token }}"
+    data:
+      name: Station01
+      device_role: Station
+      description: "Desktop host"
+      device_type: "desksys"
+      site: "labber01"
+      status: "Active"
 
 ...
