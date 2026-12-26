@@ -114,14 +114,10 @@
         state: started
         daemon_reload: true
 
-    - name: Verify NetBox network exists
-      ansible.builtin.command:
-        argv:
-          - podman
-          - network
-          - exists
-          - "{{ netbox_quadlet_network.Network.NetworkName }}"
-      changed_when: false
+    - name: Verify netbox network exists
+      containers.podman.podman_network_info:
+        name: "{{ netbox_quadlet_network.Network.NetworkName }}"
+      register: netbox_network_info
 
     # creates /var/run/user/<uid>/systemd/generator/netbox.service
     - name: Start netbox
