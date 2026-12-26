@@ -3,6 +3,8 @@
 - name: Read rootless uid mapping
   become: true
   become_user: "{{ netbox_user }}"
+  vars:
+    ansible_become_user: "{{ netbox_user }}"
   ansible.builtin.command:
     argv:
       - podman
@@ -15,6 +17,8 @@
 - name: Read rootless gid mapping
   become: true
   become_user: "{{ netbox_user }}"
+  vars:
+    ansible_become_user: "{{ netbox_user }}"
   ansible.builtin.command:
     argv:
       - podman

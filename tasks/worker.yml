@@ -3,6 +3,8 @@
 - name: Create native Podman secrets
   become: true
   become_user: "{{ netbox_user }}"
+  vars:
+    ansible_become_user: "{{ netbox_user }}"
   loop: "{{ netbox_secrets | dict2items }}"
   loop_control:
     label: "{{ item.key }}"
